@@ -1,6 +1,6 @@
 # 🛫 ChasquiFly - Backend REST API (Spring Boot 3 + Java 21)
 
-Backend oficial del indexador y comparador de vuelos **ChasquiFly**, desarrollado para el **Avance de Proyecto Final 2 (APF2)**.
+Backend oficial del indexador y comparador de vuelos **ChasquiFly**, desarrollado para el **Proyecto Final / Avance 3 (APF3)**.
 
 Credenciales de Prueba:
 Correo: goku123@xdxdxd.com
@@ -28,8 +28,11 @@ Puede registrarse en la plataforma si hay algún inconveniente
 - **Maven 3.9+**
 - Instancia de PostgreSQL (local o remota en Supabase).
 
-### 2. Configuración de Variables de Entorno
-Crea o edita tu archivo `.env` en la raíz de `BackEnd/` con los placeholders correspondientes:
+### 2. Ubicación y Configuración de Variables de Entorno (`.env`)
+> 📁 **¿Dónde colocar el archivo `.env`?**  
+> El archivo `.env` entregado a través del aula virtual debe colocarse **directamente en la raíz de la carpeta `BackEnd/`** (`BackEnd/.env`), al mismo nivel que el archivo `pom.xml`.
+
+Contenido de referencia para `BackEnd/.env`:
 ```env
 SPRING_PROFILES_ACTIVE=dev
 SERVER_PORT=8080
