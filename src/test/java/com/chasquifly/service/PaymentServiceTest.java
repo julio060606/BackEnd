@@ -9,11 +9,11 @@ import com.chasquifly.dto.payment.CreateTrackingCheckoutRequest;
 import com.chasquifly.dto.payment.PaymentResponseDto;
 import com.chasquifly.exception.BadRequestException;
 import com.chasquifly.model.*;
-import com.chasquifly.repository.FlightRepository;
 import com.chasquifly.repository.PaymentRepository;
 import com.chasquifly.repository.UserRepository;
 import com.chasquifly.repository.UserTripRepository;
 import com.chasquifly.service.impl.PaymentServiceImpl;
+import com.chasquifly.service.impl.TripFlightResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,7 +41,7 @@ class PaymentServiceTest {
     @Mock
     private UserRepository userRepository;
     @Mock
-    private FlightRepository flightRepository;
+    private TripFlightResolver tripFlightResolver;
     @Mock
     private NotificationService notificationService;
 
@@ -64,7 +64,7 @@ class PaymentServiceTest {
 
         stripeClient = new StripeClient(stripeConfig);
         paymentService = new PaymentServiceImpl(
-                paymentRepository, userTripRepository, userRepository, flightRepository,
+                paymentRepository, userTripRepository, userRepository, tripFlightResolver,
                 stripeClient, stripeConfig, notificationService
         );
 
@@ -105,7 +105,7 @@ class PaymentServiceTest {
     @Test
     @DisplayName("Debe crear sesión de checkout Stripe simulada por $5.00 USD para un viaje guardado")
     void createCheckout_SimulatedSuccess() {
-        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(userRepository.findForTripUpdate(user.getId())).thenReturn(Optional.of(user));
         when(userTripRepository.findById(trip.getId())).thenReturn(Optional.of(trip));
         when(userTripRepository.save(any(UserTrip.class))).thenAnswer(inv -> inv.getArgument(0));
         when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> {
@@ -139,11 +139,11 @@ class PaymentServiceTest {
     @DisplayName("Debe permitir iniciar checkout pasando solo flightId y registrar teléfono si se incluye")
     void createCheckout_ByFlightIdCreatesTripAndUpdatesPhone() {
         user.setPhone(null);
-        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(userRepository.findForTripUpdate(user.getId())).thenReturn(Optional.of(user));
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
         when(userTripRepository.findFirstByUserIdAndFlightIdOrderByCreatedAtDesc(user.getId(), flight.getId()))
                 .thenReturn(Optional.empty());
-        when(flightRepository.findById(flight.getId())).thenReturn(Optional.of(flight));
+        when(tripFlightResolver.resolve(flight.getId())).thenReturn(flight);
         when(userTripRepository.save(any(UserTrip.class))).thenAnswer(inv -> {
             UserTrip t = inv.getArgument(0);
             if (t.getId() == null) {
@@ -175,7 +175,7 @@ class PaymentServiceTest {
     @DisplayName("Debe rechazar checkout si el viaje ya tiene seguimiento personalizado activo")
     void createCheckout_AlreadyActiveThrowsBadRequest() {
         trip.setPersonalizedTracking(true);
-        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(userRepository.findForTripUpdate(user.getId())).thenReturn(Optional.of(user));
         when(userTripRepository.findById(trip.getId())).thenReturn(Optional.of(trip));
 
         CreateTrackingCheckoutRequest req = CreateTrackingCheckoutRequest.builder()

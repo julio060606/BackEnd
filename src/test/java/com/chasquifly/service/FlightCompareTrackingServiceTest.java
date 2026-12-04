@@ -12,6 +12,7 @@ import com.chasquifly.repository.*;
 import com.chasquifly.service.impl.FlightServiceImpl;
 import com.chasquifly.service.impl.FlightStatusServiceImpl;
 import com.chasquifly.service.impl.TripServiceImpl;
+import com.chasquifly.service.impl.TripFlightResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -69,6 +70,9 @@ class FlightCompareTrackingServiceTest {
     private FlightStatusServiceImpl flightStatusService;
     private TripServiceImpl tripService;
 
+    @Mock
+    private TripFlightResolver tripFlightResolver;
+
     // --- Fixtures compartidos entre escenarios de prueba ---
     private Flight flightA;
     private Flight flightB;
@@ -84,7 +88,7 @@ class FlightCompareTrackingServiceTest {
     void setUp() {
         // Instanciación explícita con repositorios mockeados para aislar FlightStatusService y TripService
         flightStatusService = new FlightStatusServiceImpl(flightRepository, mockFlightService);
-        tripService = new TripServiceImpl(userTripRepository, userRepository, flightRepository, mockFlightService);
+        tripService = new TripServiceImpl(userTripRepository, userRepository, tripFlightResolver, mockFlightService);
 
         flightAId = UUID.randomUUID();
         flightBId = UUID.randomUUID();
@@ -227,8 +231,8 @@ class FlightCompareTrackingServiceTest {
 
         FlightResponseDto mockDto = FlightResponseDto.builder().flightNumber("LA2040").build();
 
-        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
-        when(flightRepository.findById(flightAId)).thenReturn(Optional.of(flightA));
+        when(userRepository.findForTripUpdate(userId)).thenReturn(Optional.of(sampleUser));
+        when(tripFlightResolver.resolve(flightAId)).thenReturn(flightA);
         when(userTripRepository.save(any(UserTrip.class))).thenReturn(savedTrip);
         when(mockFlightService.getFlightById(flightAId)).thenReturn(mockDto);
 

@@ -24,7 +24,8 @@ public interface FlightRepository extends JpaRepository<Flight, UUID>, JpaSpecif
      * @param flightNumber Código comercial del vuelo (ej. "LA2040").
      * @return Vuelo encontrado o vacío.
      */
-    Optional<Flight> findByFlightNumberIgnoreCase(String flightNumber);
+    @Query("SELECT f FROM Flight f WHERE f.externalSnapshot = false AND UPPER(f.flightNumber) = UPPER(:flightNumber)")
+    Optional<Flight> findByFlightNumberIgnoreCase(@Param("flightNumber") String flightNumber);
 
     /**
      * Recupera vuelos por estado operativo.
@@ -44,7 +45,8 @@ public interface FlightRepository extends JpaRepository<Flight, UUID>, JpaSpecif
      * @return Lista de vuelos coincidentes.
      */
     @Query("SELECT f FROM Flight f " +
-           "WHERE (cast(:originCode as string) IS NULL OR UPPER(f.originAirport.iataCode) = UPPER(cast(:originCode as string))) " +
+           "WHERE f.externalSnapshot = false " +
+           "AND (cast(:originCode as string) IS NULL OR UPPER(f.originAirport.iataCode) = UPPER(cast(:originCode as string))) " +
            "AND (cast(:destCode as string) IS NULL OR UPPER(f.destinationAirport.iataCode) = UPPER(cast(:destCode as string))) " +
            "AND (cast(:startDate as timestamp) IS NULL OR f.departureTime >= :startDate) " +
            "AND (cast(:endDate as timestamp) IS NULL OR f.departureTime <= :endDate) " +
@@ -63,7 +65,7 @@ public interface FlightRepository extends JpaRepository<Flight, UUID>, JpaSpecif
      * @return Lista de vuelos de salida ordenados por hora de despegue.
      */
     @Query("SELECT f FROM Flight f " +
-           "WHERE LOWER(f.originAirport.iataCode) = LOWER(:airportCode) " +
+           "WHERE f.externalSnapshot = false AND LOWER(f.originAirport.iataCode) = LOWER(:airportCode) " +
            "ORDER BY f.departureTime ASC")
     List<Flight> findLiveDepartures(@Param("airportCode") String airportCode);
 
@@ -74,7 +76,7 @@ public interface FlightRepository extends JpaRepository<Flight, UUID>, JpaSpecif
      * @return Lista de vuelos de llegada ordenados por hora de aterrizaje.
      */
     @Query("SELECT f FROM Flight f " +
-           "WHERE LOWER(f.destinationAirport.iataCode) = LOWER(:airportCode) " +
+           "WHERE f.externalSnapshot = false AND LOWER(f.destinationAirport.iataCode) = LOWER(:airportCode) " +
            "ORDER BY f.arrivalTime ASC")
     List<Flight> findLiveArrivals(@Param("airportCode") String airportCode);
 }

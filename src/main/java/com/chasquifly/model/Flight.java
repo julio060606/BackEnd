@@ -50,6 +50,14 @@ public class Flight {
     @Column(name = "base_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal basePrice;
 
+    @Column(nullable = false, length = 3)
+    @Builder.Default
+    private String currency = "USD";
+
+    @Column(name = "external_snapshot", nullable = false)
+    @Builder.Default
+    private boolean externalSnapshot = false;
+
     @Column(name = "available_seats", nullable = false)
     @Builder.Default
     private Integer availableSeats = 100;

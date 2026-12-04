@@ -8,7 +8,6 @@ import com.chasquifly.exception.ResourceNotFoundException;
 import com.chasquifly.model.Flight;
 import com.chasquifly.model.User;
 import com.chasquifly.model.UserTrip;
-import com.chasquifly.repository.FlightRepository;
 import com.chasquifly.repository.UserRepository;
 import com.chasquifly.repository.UserTripRepository;
 import com.chasquifly.service.FlightService;
@@ -30,7 +29,7 @@ public class TripServiceImpl implements TripService {
 
     private final UserTripRepository userTripRepository;
     private final UserRepository userRepository;
-    private final FlightRepository flightRepository;
+    private final TripFlightResolver tripFlightResolver;
     private final FlightService flightService;
 
     /**
@@ -45,19 +44,21 @@ public class TripServiceImpl implements TripService {
     }
 
     /**
-     * Valida la existencia del usuario y del vuelo antes de persistir el viaje en {@code user_trips}.
-     * Lanza {@link ResourceNotFoundException} si alguno de los identificadores no existe en PostgreSQL.
+     * Guarda el vuelo en la cuenta o reutiliza un itinerario previamente asociado.
      */
     @Override
     @Transactional
     public TripResponseDto saveTrip(UUID userId, CreateTripDto dto) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findForTripUpdate(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con ID: " + userId));
 
-        Flight flight = flightRepository.findById(dto.getFlightId())
-                .orElseThrow(() -> new ResourceNotFoundException("Vuelo no encontrado con ID: " + dto.getFlightId()));
+        return userTripRepository.findFirstByUserIdAndFlightIdOrderByCreatedAtDesc(userId, dto.getFlightId())
+                .map(this::mapToTripDto)
+                .orElseGet(() -> createTrip(user, dto));
+    }
 
-        // Construir entidad relacional asociando reserva y notas opcionales del pasajero
+    private TripResponseDto createTrip(User user, CreateTripDto dto) {
+        Flight flight = tripFlightResolver.resolve(dto.getFlightId());
         UserTrip trip = UserTrip.builder()
                 .user(user)
                 .flight(flight)

@@ -1,5 +1,7 @@
 package com.chasquifly;
 
+import com.chasquifly.client.duffel.DuffelService;
+import com.chasquifly.client.duffel.dto.DuffelOfferResponse;
 import com.chasquifly.model.Airline;
 import com.chasquifly.model.Airport;
 import com.chasquifly.model.Flight;
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -21,8 +24,12 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
 
 import static org.hamcrest.Matchers.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -51,7 +58,69 @@ class PersonalizedTrackingIntegrationTest {
     @Autowired
     private FlightRepository flightRepository;
 
+    @MockBean
+    private DuffelService duffelService;
+
     private Flight seededFlight;
+
+    @Test
+    void savesDuffelOffersAndConfirmsSimulatedCheckoutInTheOwnersAccount() throws Exception {
+        when(duffelService.isLiveEnabled()).thenReturn(true);
+        when(duffelService.searchOffers(any())).thenReturn(List.of(externalOffer("IB3179"), externalOffer("IB3180")));
+        JsonNode search = objectMapper.readTree(mockMvc.perform(get("/api/v1/flights/search")
+                        .param("origin", "LIM").param("destination", "CUZ"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String saveId = search.get(0).path("flightId").asText();
+        String checkoutId = search.get(1).path("flightId").asText();
+
+        String owner = registerTraveler();
+        String anotherTraveler = registerTraveler();
+        String saveBody = "{\"flightId\":\"%s\"}".formatted(saveId);
+        mockMvc.perform(post("/api/v1/trips").header("Authorization", owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(saveBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.flight.flightId").value(saveId));
+        mockMvc.perform(post("/api/v1/trips").header("Authorization", owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(saveBody))
+                .andExpect(status().isCreated());
+
+        JsonNode checkout = objectMapper.readTree(mockMvc.perform(post("/api/v1/payments/personalized-tracking/checkout")
+                        .header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"flightId\":\"%s\"}".formatted(checkoutId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.mode").value("SIMULATED"))
+                .andReturn().getResponse().getContentAsString()).path("data");
+        mockMvc.perform(post("/api/v1/payments/personalized-tracking/confirm").header("Authorization", owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.createObjectNode().put("paymentId", checkout.path("paymentId").asText())
+                                .put("simulateSuccess", true).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.personalizedTrackingActive").value(true));
+        mockMvc.perform(get("/api/v1/trips").header("Authorization", owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].flight.flightId").value(checkoutId))
+                .andExpect(jsonPath("$[0].personalizedTracking").value(true));
+        mockMvc.perform(get("/api/v1/trips").header("Authorization", anotherTraveler))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    private DuffelOfferResponse externalOffer(String flightNumber) {
+        return DuffelOfferResponse.builder()
+                .id("off_" + UUID.randomUUID()).flightNumber(flightNumber).airlineCode("IB").airlineName("Iberia")
+                .origin("LIM").destination("CUZ")
+                .departureTime(OffsetDateTime.now().plusDays(2).toString())
+                .arrivalTime(OffsetDateTime.now().plusDays(2).plusHours(1).toString())
+                .totalAmount(new BigDecimal("51.31")).totalCurrency("PEN").build();
+    }
+
+    private String registerTraveler() throws Exception {
+        String payload = """
+                {"firstName":"Lucia","lastName":"Mendoza","email":"%s@chasquifly.com","password":"Password123!"}
+                """.formatted(UUID.randomUUID());
+        String response = mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(payload)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return "Bearer " + objectMapper.readTree(response).path("accessToken").asText();
+    }
 
     @BeforeEach
     void setUpFlightCatalog() {
