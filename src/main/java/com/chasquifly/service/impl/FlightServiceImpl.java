@@ -27,9 +27,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
@@ -40,6 +43,10 @@ public class FlightServiceImpl implements FlightService {
     private final AirportRepository airportRepository;
     private final AirlineRepository airlineRepository;
     private final DuffelService duffelService;
+
+    /** Caché ligera en memoria para resolver detalle y comparación de vuelos en vivo de Duffel. */
+    private static final int MAX_LIVE_CACHE_SIZE = 500;
+    private final Map<UUID, FlightResponseDto> liveDuffelOffersCache = new ConcurrentHashMap<>();
 
     @Override
     @Transactional(readOnly = true)
@@ -65,8 +72,16 @@ public class FlightServiceImpl implements FlightService {
             if (!liveOffers.isEmpty()) {
                 log.info("Returning {} live flight offers directly from Duffel API for {} -> {}",
                         liveOffers.size(), criteria.getOrigin(), criteria.getDestination());
-                return liveOffers.stream()
+                List<FlightResponseDto> mappedOffers = liveOffers.stream()
                         .map(this::mapDuffelOfferToFlightDto)
+                        .toList();
+
+                if (liveDuffelOffersCache.size() >= MAX_LIVE_CACHE_SIZE) {
+                    liveDuffelOffersCache.clear();
+                }
+                mappedOffers.forEach(dto -> liveDuffelOffersCache.put(dto.getFlightId(), dto));
+
+                return mappedOffers.stream()
                         .filter(f -> criteria.getMaxPrice() == null
                                 || (f.getBasePrice() != null && f.getBasePrice().compareTo(criteria.getMaxPrice()) <= 0))
                         .filter(f -> criteria.getMaxStops() == null
@@ -119,9 +134,15 @@ public class FlightServiceImpl implements FlightService {
     @Override
     @Transactional(readOnly = true)
     public FlightResponseDto getFlightById(UUID flightId) {
-        Flight flight = flightRepository.findById(flightId)
-                .orElseThrow(() -> new ResourceNotFoundException("Vuelo no encontrado con ID: " + flightId));
-        return mapToFlightDto(flight);
+        return flightRepository.findById(flightId)
+                .map(this::mapToFlightDto)
+                .orElseGet(() -> {
+                    FlightResponseDto cachedDuffelFlight = liveDuffelOffersCache.get(flightId);
+                    if (cachedDuffelFlight != null) {
+                        return cachedDuffelFlight;
+                    }
+                    throw new ResourceNotFoundException("Vuelo no encontrado con ID: " + flightId);
+                });
     }
 
     /**
@@ -214,33 +235,54 @@ public class FlightServiceImpl implements FlightService {
     @Override
     @Transactional(readOnly = true)
     public FlightComparisonDto compareFlights(List<UUID> flightIds) {
-        List<Flight> flights = flightRepository.findAllById(flightIds);
-        if (flights.isEmpty()) {
+        List<FlightResponseDto> dtos = new ArrayList<>(
+                flightRepository.findAllById(flightIds).stream().map(this::mapToFlightDto).toList()
+        );
+
+        // Complementar con vuelos en vivo de Duffel almacenados en caché
+        for (UUID id : flightIds) {
+            boolean alreadyIncluded = dtos.stream().anyMatch(d -> id.equals(d.getFlightId()));
+            if (!alreadyIncluded) {
+                FlightResponseDto cached = liveDuffelOffersCache.get(id);
+                if (cached != null) {
+                    dtos.add(cached);
+                }
+            }
+        }
+
+        if (dtos.isEmpty()) {
             // Retornar estructura vacía segura cuando no existen coincidencias para los UUID solicitados
             return FlightComparisonDto.builder().flights(List.of()).build();
         }
 
-        List<FlightResponseDto> dtos = flights.stream().map(this::mapToFlightDto).toList();
-
         // Identificar el vuelo de menor tarifa base y el de menor duración total en minutos
-        Flight cheapest = flights.stream().min(Comparator.comparing(Flight::getBasePrice)).orElse(null);
-        Flight fastest = flights.stream().min(Comparator.comparing(Flight::getDurationMinutes)).orElse(null);
+        FlightResponseDto cheapest = dtos.stream()
+                .filter(f -> f.getBasePrice() != null)
+                .min(Comparator.comparing(FlightResponseDto::getBasePrice))
+                .orElse(null);
+        FlightResponseDto fastest = dtos.stream()
+                .filter(f -> f.getDurationMinutes() != null)
+                .min(Comparator.comparing(FlightResponseDto::getDurationMinutes))
+                .orElse(null);
 
         // Calcular tarifa promedio exacta con BigDecimal y redondeo financiero HALF_UP a 2 decimales
-        BigDecimal totalPrice = flights.stream()
-                .map(Flight::getBasePrice)
+        BigDecimal totalPrice = dtos.stream()
+                .map(f -> f.getBasePrice() != null ? f.getBasePrice() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal averagePrice = totalPrice.divide(BigDecimal.valueOf(flights.size()), 2, RoundingMode.HALF_UP);
+        BigDecimal averagePrice = totalPrice.divide(BigDecimal.valueOf(dtos.size()), 2, RoundingMode.HALF_UP);
 
         // Calcular brecha máxima de ahorro entre la tarifa más alta y la más económica
-        BigDecimal maxPrice = flights.stream().map(Flight::getBasePrice).max(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
-        BigDecimal minPrice = cheapest != null ? cheapest.getBasePrice() : BigDecimal.ZERO;
+        BigDecimal maxPrice = dtos.stream()
+                .map(f -> f.getBasePrice() != null ? f.getBasePrice() : BigDecimal.ZERO)
+                .max(Comparator.naturalOrder())
+                .orElse(BigDecimal.ZERO);
+        BigDecimal minPrice = cheapest != null && cheapest.getBasePrice() != null ? cheapest.getBasePrice() : BigDecimal.ZERO;
         BigDecimal priceDifference = maxPrice.subtract(minPrice);
 
         return FlightComparisonDto.builder()
                 .flights(dtos)
-                .cheapestFlight(cheapest != null ? mapToFlightDto(cheapest) : null)
-                .fastestFlight(fastest != null ? mapToFlightDto(fastest) : null)
+                .cheapestFlight(cheapest)
+                .fastestFlight(fastest)
                 .averagePrice(averagePrice)
                 .priceDifference(priceDifference)
                 .build();

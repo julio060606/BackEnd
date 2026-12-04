@@ -228,5 +228,12 @@ class FlightSearchServiceTest {
         assertEquals(81, results.get(0).getDurationMinutes());
         assertEquals(0, results.get(0).getStopsCount());
         verify(flightRepository, never()).searchFlights(any(), any(), any(), any());
+
+        // Verificar que getFlightById resuelva el vuelo de Duffel desde caché sin lanzar 404
+        UUID liveId = results.get(0).getFlightId();
+        when(flightRepository.findById(liveId)).thenReturn(java.util.Optional.empty());
+        FlightResponseDto detail = flightService.getFlightById(liveId);
+        assertNotNull(detail);
+        assertEquals("ZZ5017", detail.getFlightNumber());
     }
 }
