@@ -13,6 +13,10 @@ public class DuffelService {
 
     private final DuffelClient duffelClient;
 
+    public boolean isLiveEnabled() {
+        return duffelClient.isLiveEnabled();
+    }
+
     public List<DuffelOfferResponse> searchOffers(DuffelSearchRequest request) {
         return duffelClient.searchOffers(request);
     }

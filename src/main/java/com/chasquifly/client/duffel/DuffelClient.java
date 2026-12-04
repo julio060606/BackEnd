@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -45,6 +46,10 @@ public class DuffelClient {
 
     public DuffelClient(DuffelConfig duffelConfig) {
         this(duffelConfig, new ObjectMapper());
+    }
+
+    public boolean isLiveEnabled() {
+        return !duffelConfig.isMockEnabled() && duffelConfig.isUsable();
     }
 
     public List<DuffelOfferResponse> searchOffers(DuffelSearchRequest request) {
@@ -84,7 +89,13 @@ public class DuffelClient {
                 : LocalDate.now().plusDays(1).toString();
         slice.put("departure_date", departureDate);
 
-        Map<String, String> passenger = Map.of("type", "adult");
+        int passengerCount = (request != null && request.getPassengers() != null && request.getPassengers() > 0)
+                ? Math.min(request.getPassengers(), 9)
+                : 1;
+        List<Map<String, String>> passengers = new ArrayList<>();
+        for (int i = 0; i < passengerCount; i++) {
+            passengers.add(Map.of("type", "adult"));
+        }
 
         String cabinClass = (request != null && request.getCabinClass() != null && !request.getCabinClass().isBlank())
                 ? request.getCabinClass().toLowerCase()
@@ -92,7 +103,7 @@ public class DuffelClient {
 
         Map<String, Object> data = new HashMap<>();
         data.put("slices", List.of(slice));
-        data.put("passengers", List.of(passenger));
+        data.put("passengers", passengers);
         data.put("cabin_class", cabinClass);
 
         Map<String, Object> requestBody = Map.of("data", data);
@@ -139,11 +150,28 @@ public class DuffelClient {
         JsonNode ownerNode = offerNode.path("owner");
         String airlineCode = ownerNode.path("iata_code").asText("");
         String airlineName = ownerNode.path("name").asText("");
+        String airlineLogoUrl = ownerNode.path("logo_symbol_url").asText(null);
 
         JsonNode firstSlice = offerNode.path("slices").path(0);
         JsonNode segmentsNode = firstSlice.path("segments");
         JsonNode firstSegment = segmentsNode.path(0);
         JsonNode lastSegment = segmentsNode.size() > 0 ? segmentsNode.path(segmentsNode.size() - 1) : firstSegment;
+        int stopsCount = segmentsNode.isArray() && segmentsNode.size() > 0 ? segmentsNode.size() - 1 : 0;
+
+        String originName = firstSlice.path("origin").path("name").asText("");
+        String originCity = firstSlice.path("origin").path("city_name").asText("");
+        String destinationName = firstSlice.path("destination").path("name").asText("");
+        String destinationCity = firstSlice.path("destination").path("city_name").asText("");
+
+        Integer durationMinutes = null;
+        String durationIso = firstSlice.path("duration").asText("");
+        if (!durationIso.isBlank()) {
+            try {
+                durationMinutes = (int) Duration.parse(durationIso).toMinutes();
+            } catch (Exception ignored) {
+                durationMinutes = null;
+            }
+        }
 
         String flightNum = firstSegment.path("marketing_carrier_flight_number").asText("");
         if (flightNum.isBlank()) {
@@ -192,11 +220,18 @@ public class DuffelClient {
                 .id(id)
                 .airlineCode(airlineCode)
                 .airlineName(airlineName)
+                .airlineLogoUrl(airlineLogoUrl)
                 .flightNumber(flightNumber)
                 .origin(origin)
+                .originName(originName)
+                .originCity(originCity)
                 .destination(destination)
+                .destinationName(destinationName)
+                .destinationCity(destinationCity)
                 .departureTime(departureTime)
                 .arrivalTime(arrivalTime)
+                .durationMinutes(durationMinutes)
+                .stopsCount(stopsCount)
                 .totalAmount(totalAmount)
                 .totalCurrency(totalCurrency)
                 .build();

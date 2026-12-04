@@ -16,11 +16,18 @@ public class DuffelOfferResponse {
     private String id;
     private String airlineCode;
     private String airlineName;
+    private String airlineLogoUrl;
     private String flightNumber;
     private String origin;
+    private String originName;
+    private String originCity;
     private String destination;
+    private String destinationName;
+    private String destinationCity;
     private String departureTime;
     private String arrivalTime;
+    private Integer durationMinutes;
+    private Integer stopsCount;
     private BigDecimal totalAmount;
     private String totalCurrency;
 }
