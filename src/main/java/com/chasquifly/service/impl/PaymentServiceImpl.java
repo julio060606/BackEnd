@@ -13,7 +13,6 @@ import com.chasquifly.model.Flight;
 import com.chasquifly.model.Payment;
 import com.chasquifly.model.User;
 import com.chasquifly.model.UserTrip;
-import com.chasquifly.repository.FlightRepository;
 import com.chasquifly.repository.PaymentRepository;
 import com.chasquifly.repository.UserRepository;
 import com.chasquifly.repository.UserTripRepository;
@@ -42,7 +41,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentRepository paymentRepository;
     private final UserTripRepository userTripRepository;
     private final UserRepository userRepository;
-    private final FlightRepository flightRepository;
+    private final TripFlightResolver tripFlightResolver;
     private final StripeClient stripeClient;
     private final StripeConfig stripeConfig;
     private final NotificationService notificationService;
@@ -54,7 +53,7 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BadRequestException("Debes proporcionar tripId o flightId para iniciar el pago del seguimiento personalizado.");
         }
 
-        User user = userRepository.findById(userId)
+        User user = userRepository.findForTripUpdate(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con ID: " + userId));
 
         if (request.getPhone() != null && !request.getPhone().trim().isEmpty()) {
@@ -258,8 +257,7 @@ public class PaymentServiceImpl implements PaymentService {
 
         return userTripRepository.findFirstByUserIdAndFlightIdOrderByCreatedAtDesc(user.getId(), flightId)
                 .orElseGet(() -> {
-                    Flight flight = flightRepository.findById(flightId)
-                            .orElseThrow(() -> new ResourceNotFoundException("Vuelo no encontrado con ID: " + flightId));
+                    Flight flight = tripFlightResolver.resolve(flightId);
                     UserTrip newTrip = UserTrip.builder()
                             .user(user)
                             .flight(flight)

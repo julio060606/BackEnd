@@ -309,6 +309,7 @@ public class FlightServiceImpl implements FlightService {
     public List<FlightResponseDto> getPopularDestinations() {
         // Limitar a los primeros 6 vuelos disponibles para la sección de ofertas
         return flightRepository.findAll().stream()
+                .filter(flight -> !flight.isExternalSnapshot())
                 .limit(6)
                 .map(this::mapToFlightDto)
                 .toList();
@@ -319,6 +320,7 @@ public class FlightServiceImpl implements FlightService {
     public FlightResponseDto getAiRecommendation(String prompt) {
         // Seleccionar el vuelo más económico disponible como recomendación inteligente
         return flightRepository.findAll().stream()
+                .filter(flight -> !flight.isExternalSnapshot())
                 .min(Comparator.comparing(Flight::getBasePrice))
                 .map(this::mapToFlightDto)
                 .orElse(null);
@@ -356,7 +358,7 @@ public class FlightServiceImpl implements FlightService {
                 .durationMinutes(flight.getDurationMinutes())
                 .stopsCount(flight.getStopsCount())
                 .basePrice(flight.getBasePrice())
-                .currency("USD")
+                .currency(flight.getCurrency())
                 .availableSeats(flight.getAvailableSeats())
                 .status(flight.getStatus())
                 .gate(flight.getGate())
