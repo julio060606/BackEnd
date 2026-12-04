@@ -24,5 +24,9 @@ services:
         value: "false"
       - key: DUFFEL_API_TOKEN
         sync: false
+      - key: AIRLABS_ENABLED
+        value: "false"
+      - key: AIRLABS_API_KEY
+        sync: false
       - key: CORS_ALLOWED_ORIGINS
         value: https://chasquifly.vercel.app,http://localhost:5173

@@ -36,6 +36,16 @@ app:
     connect-timeout-ms: ${DUFFEL_CONNECT_TIMEOUT_MS:5000}
     read-timeout-ms: ${DUFFEL_READ_TIMEOUT_MS:20000}
     max-offers: ${DUFFEL_MAX_OFFERS:15}
+  airlabs:
+    enabled: ${AIRLABS_ENABLED:false}
+    api-key: ${AIRLABS_API_KEY:}
+    base-url: ${AIRLABS_BASE_URL:https://airlabs.co/api/v9}
+    connect-timeout-ms: ${AIRLABS_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${AIRLABS_READ_TIMEOUT_MS:15000}
+    track-cache-minutes: ${AIRLABS_TRACK_CACHE_MINUTES:5}
+    board-cache-minutes: ${AIRLABS_BOARD_CACHE_MINUTES:15}
+    max-daily-requests: ${AIRLABS_MAX_DAILY_REQUESTS:60}
+    max-board-results: ${AIRLABS_MAX_BOARD_RESULTS:20}
 
 # OpenAPI / Swagger Documentation
 springdoc:

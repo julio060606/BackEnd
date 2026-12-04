@@ -22,3 +22,6 @@ app:
   duffel:
     enabled: false
     token: ""
+  airlabs:
+    enabled: false
+    api-key: ""
