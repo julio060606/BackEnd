@@ -2,6 +2,7 @@ package com.chasquifly.service;
 
 import com.chasquifly.dto.flight.FlightResponseDto;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -26,4 +27,11 @@ public interface FlightStatusService {
      * @return Detalle actualizado del vuelo encontrado.
      */
     FlightResponseDto trackFlight(String flightNumber);
+
+    /**
+     * Rastrea un vuelo por código comercial con parámetro de fecha opcional.
+     */
+    default FlightResponseDto trackFlight(String flightNumber, LocalDate date) {
+        return trackFlight(flightNumber);
+    }
 }
