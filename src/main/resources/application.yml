@@ -1,6 +1,8 @@
 spring:
   application:
     name: chasquifly-backend
+  config:
+    import: optional:file:.env[.properties]
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   flyway:
@@ -28,8 +30,12 @@ app:
     enabled: false
   duffel:
     enabled: ${DUFFEL_ENABLED:false}
+    mock-enabled: ${DUFFEL_MOCK_ENABLED:false}
     api-token: ${DUFFEL_API_TOKEN:}
     base-url: ${DUFFEL_BASE_URL:https://api.duffel.com}
+    connect-timeout-ms: ${DUFFEL_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${DUFFEL_READ_TIMEOUT_MS:20000}
+    max-offers: ${DUFFEL_MAX_OFFERS:15}
 
 # OpenAPI / Swagger Documentation
 springdoc:

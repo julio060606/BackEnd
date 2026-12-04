@@ -16,9 +16,9 @@ public class DuffelConfig {
     private String baseUrl = "https://api.duffel.com";
     private String apiVersion = "v2";
     private boolean mockEnabled = false;
-    private int connectTimeoutMs = 3000;
-    private int readTimeoutMs = 8000;
-    private int maxOffers = 10;
+    private int connectTimeoutMs = 5000;
+    private int readTimeoutMs = 20000;
+    private int maxOffers = 15;
 
     public boolean isUsable() {
         return enabled && apiToken != null && !apiToken.trim().isEmpty();
