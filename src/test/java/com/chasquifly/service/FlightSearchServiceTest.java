@@ -1,5 +1,7 @@
 package com.chasquifly.service;
 
+import com.chasquifly.client.duffel.DuffelService;
+import com.chasquifly.client.duffel.dto.DuffelOfferResponse;
 import com.chasquifly.dto.airport.AirlineDto;
 import com.chasquifly.dto.airport.AirportDto;
 import com.chasquifly.dto.flight.FlightResponseDto;
@@ -41,6 +43,9 @@ class FlightSearchServiceTest {
 
     @Mock
     private AirlineRepository airlineRepository;
+
+    @Mock
+    private DuffelService duffelService;
 
     @InjectMocks
     private FlightServiceImpl flightService;
@@ -181,5 +186,47 @@ class FlightSearchServiceTest {
         assertNotNull(recommendation);
         assertEquals("LA2040", recommendation.getFlightNumber());
         assertEquals(new BigDecimal("55.00"), recommendation.getBasePrice());
+    }
+
+    @Test
+    @DisplayName("Debe alimentar searchFlights directamente desde Duffel cuando live está activo")
+    void testSearchFlights_ReturnsLiveDuffelOffersWhenEnabled() {
+        FlightSearchCriteria criteria = new FlightSearchCriteria();
+        criteria.setOrigin("LIM");
+        criteria.setDestination("CUZ");
+        criteria.setDepartureDate(LocalDate.now().plusDays(10));
+
+        DuffelOfferResponse liveOffer = DuffelOfferResponse.builder()
+                .id("off_live_001")
+                .airlineCode("ZZ")
+                .airlineName("Duffel Airways")
+                .flightNumber("ZZ5017")
+                .origin("LIM")
+                .originName("Jorge Chávez International Airport")
+                .originCity("Lima")
+                .destination("CUZ")
+                .destinationName("Alejandro Velasco Astete International Airport")
+                .destinationCity("Cusco")
+                .departureTime("2026-12-20T14:42:00")
+                .arrivalTime("2026-12-20T16:03:00")
+                .durationMinutes(81)
+                .stopsCount(0)
+                .totalAmount(new BigDecimal("49.66"))
+                .totalCurrency("USD")
+                .build();
+
+        when(duffelService.isLiveEnabled()).thenReturn(true);
+        when(duffelService.searchOffers(any())).thenReturn(List.of(liveOffer));
+
+        List<FlightResponseDto> results = flightService.searchFlights(criteria);
+
+        assertNotNull(results);
+        assertEquals(1, results.size());
+        assertEquals("ZZ5017", results.get(0).getFlightNumber());
+        assertEquals("Duffel Airways", results.get(0).getAirline().getName());
+        assertEquals(new BigDecimal("49.66"), results.get(0).getBasePrice());
+        assertEquals(81, results.get(0).getDurationMinutes());
+        assertEquals(0, results.get(0).getStopsCount());
+        verify(flightRepository, never()).searchFlights(any(), any(), any(), any());
     }
 }
