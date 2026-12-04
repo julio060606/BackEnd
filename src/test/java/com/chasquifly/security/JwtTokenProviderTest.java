@@ -103,4 +103,15 @@ class JwtTokenProviderTest {
 
         assertFalse(expiredProvider.validateToken(expiredToken));
     }
+
+    @Test
+    @DisplayName("Debe generar un Challenge Token 2FA válido con claim type=2FA_CHALLENGE")
+    void testGenerateTwoFactorChallengeToken() {
+        String challengeToken = tokenProvider.generateTwoFactorChallengeToken("test@chasquifly.com");
+
+        assertNotNull(challengeToken);
+        assertTrue(tokenProvider.validateToken(challengeToken));
+        assertEquals("test@chasquifly.com", tokenProvider.getUsernameFromJwt(challengeToken));
+        assertEquals("2FA_CHALLENGE", tokenProvider.getTokenType(challengeToken));
+    }
 }
