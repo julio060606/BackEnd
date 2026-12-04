@@ -33,4 +33,17 @@ public class AuthResponse {
     @Schema(description = "Datos básicos del usuario autenticado")
     /** Informacion de perfil resumida del usuario que inicio sesion. */
     private UserSummaryDto user;
+
+    @Schema(description = "Indica si se requiere verificación en dos pasos (2FA) por correo electrónico", example = "false")
+    @Builder.Default
+    private boolean requiresTwoFactor = false;
+
+    @Schema(description = "Token temporal de desafío 2FA (válido 5 min) cuando requiresTwoFactor es true")
+    private String challengeToken;
+
+    @Schema(description = "Correo electrónico enmascarado al que se envió el código OTP", example = "ju***@gmail.com")
+    private String maskedEmail;
+
+    @Schema(description = "Mensaje informativo del proceso de autenticación")
+    private String message;
 }

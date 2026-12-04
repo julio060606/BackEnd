@@ -25,3 +25,9 @@ app:
   airlabs:
     enabled: false
     api-key: ""
+  auth:
+    two-factor-enabled: true
+  brevo:
+    enabled: false
+    api-key: ""
+    sender-email: ""

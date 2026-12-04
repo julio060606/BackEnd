@@ -28,5 +28,15 @@ services:
         value: "false"
       - key: AIRLABS_API_KEY
         sync: false
+      - key: AUTH_2FA_ENABLED
+        value: "true"
+      - key: BREVO_ENABLED
+        value: "true"
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: ChasquiFly
       - key: CORS_ALLOWED_ORIGINS
         value: https://chasquifly.vercel.app,http://localhost:5173
