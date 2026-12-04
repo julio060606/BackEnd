@@ -10,9 +10,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -65,7 +67,9 @@ public class FlightStatusController {
         @ApiResponse(responseCode = "404", description = "Número de vuelo no encontrado en el sistema",
             content = @Content(schema = @Schema()))
     })
-    public ResponseEntity<FlightResponseDto> trackFlight(@PathVariable String flightNumber) {
-        return ResponseEntity.ok(flightStatusService.trackFlight(flightNumber));
+    public ResponseEntity<FlightResponseDto> trackFlight(
+            @PathVariable String flightNumber,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ResponseEntity.ok(flightStatusService.trackFlight(flightNumber, date));
     }
 }

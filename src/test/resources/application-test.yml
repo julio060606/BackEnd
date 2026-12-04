@@ -22,6 +22,9 @@ app:
   duffel:
     enabled: false
     token: ""
+  airlabs:
+    enabled: false
+    api-key: ""
   auth:
     two-factor-enabled: true
   brevo:

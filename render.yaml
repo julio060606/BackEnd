@@ -24,6 +24,10 @@ services:
         value: "false"
       - key: DUFFEL_API_TOKEN
         sync: false
+      - key: AIRLABS_ENABLED
+        value: "false"
+      - key: AIRLABS_API_KEY
+        sync: false
       - key: AUTH_2FA_ENABLED
         value: "true"
       - key: BREVO_ENABLED
