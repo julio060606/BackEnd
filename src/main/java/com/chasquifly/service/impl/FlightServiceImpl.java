@@ -1,5 +1,8 @@
 package com.chasquifly.service.impl;
 
+import com.chasquifly.client.duffel.DuffelService;
+import com.chasquifly.client.duffel.dto.DuffelOfferResponse;
+import com.chasquifly.client.duffel.dto.DuffelSearchRequest;
 import com.chasquifly.dto.airport.AirlineDto;
 import com.chasquifly.dto.airport.AirportDto;
 import com.chasquifly.dto.flight.*;
@@ -12,11 +15,16 @@ import com.chasquifly.repository.AirportRepository;
 import com.chasquifly.repository.FlightRepository;
 import com.chasquifly.service.FlightService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Comparator;
@@ -25,15 +33,50 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class FlightServiceImpl implements FlightService {
 
     private final FlightRepository flightRepository;
     private final AirportRepository airportRepository;
     private final AirlineRepository airlineRepository;
+    private final DuffelService duffelService;
 
     @Override
     @Transactional(readOnly = true)
     public List<FlightResponseDto> searchFlights(FlightSearchCriteria criteria) {
+        // 1. Si Duffel está habilitado en modo live (sin mocks) y se especificó ruta, consultar ofertas reales de Duffel
+        if (duffelService != null && duffelService.isLiveEnabled()
+                && criteria.getOrigin() != null && !criteria.getOrigin().isBlank()
+                && criteria.getDestination() != null && !criteria.getDestination().isBlank()) {
+            LocalDate searchDate = criteria.getDepartureDate() != null
+                    ? criteria.getDepartureDate()
+                    : LocalDate.now().plusDays(1);
+
+            List<DuffelOfferResponse> liveOffers = duffelService.searchOffers(
+                    DuffelSearchRequest.builder()
+                            .origin(criteria.getOrigin().trim().toUpperCase())
+                            .destination(criteria.getDestination().trim().toUpperCase())
+                            .departureDate(searchDate)
+                            .passengers(1)
+                            .cabinClass("economy")
+                            .build()
+            );
+
+            if (!liveOffers.isEmpty()) {
+                log.info("Returning {} live flight offers directly from Duffel API for {} -> {}",
+                        liveOffers.size(), criteria.getOrigin(), criteria.getDestination());
+                return liveOffers.stream()
+                        .map(this::mapDuffelOfferToFlightDto)
+                        .filter(f -> criteria.getMaxPrice() == null
+                                || (f.getBasePrice() != null && f.getBasePrice().compareTo(criteria.getMaxPrice()) <= 0))
+                        .filter(f -> criteria.getMaxStops() == null
+                                || (f.getStopsCount() != null && f.getStopsCount() <= criteria.getMaxStops()))
+                        .toList();
+            }
+            log.warn("Duffel live API returned 0 offers for {} -> {}; falling back to local database.",
+                    criteria.getOrigin(), criteria.getDestination());
+        }
+
         OffsetDateTime startDate = null;
         OffsetDateTime endDate = null;
 
@@ -261,5 +304,75 @@ public class FlightServiceImpl implements FlightService {
                 .gate(flight.getGate())
                 .terminal(flight.getTerminal())
                 .build();
+    }
+
+    // Mapear oferta real de Duffel API al contrato estándar FlightResponseDto
+    private FlightResponseDto mapDuffelOfferToFlightDto(DuffelOfferResponse offer) {
+        UUID deterministicId = offer.getId() != null && !offer.getId().isBlank()
+                ? UUID.nameUUIDFromBytes(offer.getId().getBytes(StandardCharsets.UTF_8))
+                : UUID.randomUUID();
+
+        OffsetDateTime departure = parseDuffelDateTime(offer.getDepartureTime());
+        OffsetDateTime arrival = parseDuffelDateTime(offer.getArrivalTime());
+
+        Integer durationMinutes = offer.getDurationMinutes();
+        if (durationMinutes == null && departure != null && arrival != null) {
+            durationMinutes = (int) Math.max(0, Duration.between(departure, arrival).toMinutes());
+        }
+
+        return FlightResponseDto.builder()
+                .flightId(deterministicId)
+                .flightNumber(offer.getFlightNumber())
+                .airline(AirlineDto.builder()
+                        .iataCode(offer.getAirlineCode())
+                        .name(offer.getAirlineName() != null && !offer.getAirlineName().isBlank()
+                                ? offer.getAirlineName()
+                                : offer.getAirlineCode())
+                        .logoUrl(offer.getAirlineLogoUrl())
+                        .build())
+                .origin(AirportDto.builder()
+                        .iataCode(offer.getOrigin())
+                        .name(offer.getOriginName() != null && !offer.getOriginName().isBlank()
+                                ? offer.getOriginName()
+                                : offer.getOrigin())
+                        .city(offer.getOriginCity() != null && !offer.getOriginCity().isBlank()
+                                ? offer.getOriginCity()
+                                : offer.getOrigin())
+                        .build())
+                .destination(AirportDto.builder()
+                        .iataCode(offer.getDestination())
+                        .name(offer.getDestinationName() != null && !offer.getDestinationName().isBlank()
+                                ? offer.getDestinationName()
+                                : offer.getDestination())
+                        .city(offer.getDestinationCity() != null && !offer.getDestinationCity().isBlank()
+                                ? offer.getDestinationCity()
+                                : offer.getDestination())
+                        .build())
+                .departureTime(departure)
+                .arrivalTime(arrival)
+                .durationMinutes(durationMinutes != null ? durationMinutes : 0)
+                .stopsCount(offer.getStopsCount() != null ? offer.getStopsCount() : 0)
+                .basePrice(offer.getTotalAmount() != null ? offer.getTotalAmount() : BigDecimal.ZERO)
+                .currency(offer.getTotalCurrency() != null && !offer.getTotalCurrency().isBlank()
+                        ? offer.getTotalCurrency()
+                        : "USD")
+                .availableSeats(9)
+                .status("SCHEDULED")
+                .build();
+    }
+
+    private OffsetDateTime parseDuffelDateTime(String isoDateTime) {
+        if (isoDateTime == null || isoDateTime.isBlank()) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(isoDateTime);
+        } catch (Exception ignored) {
+            try {
+                return LocalDateTime.parse(isoDateTime).atOffset(ZoneOffset.UTC);
+            } catch (Exception ex) {
+                return null;
+            }
+        }
     }
 }
