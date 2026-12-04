@@ -30,6 +30,9 @@ public class JwtTokenProvider {
     @Value("${app.jwt.refresh-expiration-ms:604800000}")
     private long jwtRefreshExpirationMs;
 
+    @Value("${app.jwt.challenge-expiration-ms:300000}")
+    private long jwtChallengeExpirationMs = 300000L;
+
     private Key getSigningKey() {
         byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
         return Keys.hmacShaKeyFor(keyBytes);
@@ -63,6 +66,29 @@ public class JwtTokenProvider {
                 .setExpiration(expiryDate)
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256)
                 .compact();
+    }
+
+    public String generateTwoFactorChallengeToken(String email) {
+        Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + jwtChallengeExpirationMs);
+
+        return Jwts.builder()
+                .setSubject(email)
+                .claim("type", "2FA_CHALLENGE")
+                .setIssuedAt(now)
+                .setExpiration(expiryDate)
+                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
+                .compact();
+    }
+
+    public String getTokenType(String token) {
+        Claims claims = Jwts.parserBuilder()
+                .setSigningKey(getSigningKey())
+                .build()
+                .parseClaimsJws(token)
+                .getBody();
+
+        return claims.get("type", String.class);
     }
 
     public String getUsernameFromJwt(String token) {
