@@ -63,6 +63,8 @@ public class TripServiceImpl implements TripService {
                 .flight(flight)
                 .bookingReference(dto.getBookingReference())
                 .notes(dto.getNotes())
+                .personalizedTracking(false)
+                .trackingStatus("INACTIVE")
                 .build();
 
         UserTrip savedTrip = userTripRepository.save(trip);
@@ -92,6 +94,21 @@ public class TripServiceImpl implements TripService {
     private TripResponseDto mapToTripDto(UserTrip trip) {
         // Reutiliza el servicio de vuelos para hidratar aerolínea, aeropuertos y estado operativo actualizado
         FlightResponseDto flightDto = flightService.getFlightById(trip.getFlight().getId());
+        boolean personalizedTracking = Boolean.TRUE.equals(trip.getPersonalizedTracking());
+        String trackingStatus = trip.getTrackingStatus() != null
+                ? trip.getTrackingStatus()
+                : (personalizedTracking ? "ACTIVE" : "INACTIVE");
+
+        String email = trip.getNotifyEmail() != null ? trip.getNotifyEmail() : trip.getUser().getEmail();
+        String phone = trip.getNotifyPhone() != null ? trip.getNotifyPhone() : trip.getUser().getPhone();
+        String infoMessage;
+        if (personalizedTracking) {
+            infoMessage = (phone != null && !phone.isBlank())
+                    ? String.format("Seguimiento personalizado activo. Recibirás notificaciones en tiempo real a tu correo (%s) y celular (%s).", email, phone)
+                    : String.format("Seguimiento personalizado activo. Recibirás notificaciones en tiempo real a tu correo (%s).", email);
+        } else {
+            infoMessage = "Adquiere el seguimiento personalizado por $5.00 USD para recibir notificaciones en tiempo real en tu correo y celular registrados.";
+        }
 
         return TripResponseDto.builder()
                 .tripId(trip.getId())
@@ -99,6 +116,12 @@ public class TripServiceImpl implements TripService {
                 .bookingReference(trip.getBookingReference())
                 .notes(trip.getNotes())
                 .createdAt(trip.getCreatedAt())
+                .personalizedTracking(personalizedTracking)
+                .trackingStatus(trackingStatus)
+                .trackingActivatedAt(trip.getTrackingActivatedAt())
+                .notifyEmail(email)
+                .notifyPhone(phone)
+                .trackingInfoMessage(infoMessage)
                 .build();
     }
 }

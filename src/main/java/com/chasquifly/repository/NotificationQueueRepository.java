@@ -14,4 +14,14 @@ public interface NotificationQueueRepository extends JpaRepository<NotificationQ
     List<NotificationQueue> findByStatusAndNotifyTimeBefore(String status, OffsetDateTime time);
 
     List<NotificationQueue> findByUserId(UUID userId);
+
+    List<NotificationQueue> findByUserIdOrderByCreatedAtDesc(UUID userId);
+
+    List<NotificationQueue> findByUserIdAndIsReadFalseOrderByCreatedAtDesc(UUID userId);
+
+    List<NotificationQueue> findByUserIdAndTripIdOrderByCreatedAtDesc(UUID userId, UUID tripId);
+
+    long countByUserIdAndIsReadFalse(UUID userId);
+
+    boolean existsByTripIdAndTypeAndChannel(UUID tripId, String type, String channel);
 }

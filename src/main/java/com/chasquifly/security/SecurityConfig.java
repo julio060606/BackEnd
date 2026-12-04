@@ -54,6 +54,7 @@ public class SecurityConfig {
                         // Public endpoints
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/v1/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/stripe/webhook").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/airports/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/flights/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/flights/compare").permitAll()
@@ -62,7 +63,9 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         // Secured endpoints
+                        .requestMatchers("/api/v1/users/**").authenticated()
                         .requestMatchers("/api/v1/trips/**").authenticated()
+                        .requestMatchers("/api/v1/payments/**").authenticated()
                         .requestMatchers("/api/v1/alerts/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/flights/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/flights/**").hasRole("ADMIN")

@@ -31,3 +31,8 @@ app:
     enabled: false
     api-key: ""
     sender-email: ""
+  stripe:
+    enabled: false
+    mock-enabled: true
+    tracking-price-usd: 5.00
+    currency: USD

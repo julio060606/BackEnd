@@ -55,6 +55,19 @@ app:
     board-cache-minutes: ${AIRLABS_BOARD_CACHE_MINUTES:15}
     max-daily-requests: ${AIRLABS_MAX_DAILY_REQUESTS:60}
     max-board-results: ${AIRLABS_MAX_BOARD_RESULTS:20}
+  stripe:
+    enabled: ${STRIPE_ENABLED:false}
+    mock-enabled: ${STRIPE_MOCK_ENABLED:true}
+    secret-key: ${STRIPE_SECRET_KEY:}
+    publishable-key: ${STRIPE_PUBLISHABLE_KEY:pk_test_chasquifly_simulated}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+    base-url: ${STRIPE_BASE_URL:https://api.stripe.com}
+    tracking-price-usd: ${STRIPE_TRACKING_PRICE_USD:5.00}
+    currency: ${STRIPE_CURRENCY:USD}
+    success-url: ${STRIPE_SUCCESS_URL:http://localhost:5173/mis-vuelos?payment=success&session_id={CHECKOUT_SESSION_ID}}
+    cancel-url: ${STRIPE_CANCEL_URL:http://localhost:5173/mis-vuelos?payment=cancelled}
+    connect-timeout-ms: ${STRIPE_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${STRIPE_READ_TIMEOUT_MS:15000}
 
 # OpenAPI / Swagger Documentation
 springdoc:

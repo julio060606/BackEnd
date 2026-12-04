@@ -40,4 +40,28 @@ public class TripResponseDto {
     /** Marca temporal UTC de auditoría generada automáticamente al registrar el viaje. */
     @Schema(description = "Fecha de registro del viaje")
     private OffsetDateTime createdAt;
+
+    /** Indica si el viaje cuenta con el servicio pago de seguimiento personalizado en tiempo real. */
+    @Schema(description = "Indica si el seguimiento personalizado ($5 USD) está activo", example = "true")
+    private boolean personalizedTracking;
+
+    /** Estado del seguimiento personalizado: INACTIVE, PENDING_PAYMENT o ACTIVE. */
+    @Schema(description = "Estado del seguimiento personalizado", example = "ACTIVE")
+    private String trackingStatus;
+
+    /** Fecha y hora en la que se activó el seguimiento personalizado. */
+    @Schema(description = "Fecha de activación del seguimiento personalizado")
+    private OffsetDateTime trackingActivatedAt;
+
+    /** Correo registrado al cual se envían las notificaciones en tiempo real. */
+    @Schema(description = "Correo registrado para notificaciones en tiempo real")
+    private String notifyEmail;
+
+    /** Celular registrado al cual se envían las notificaciones SMS en tiempo real. */
+    @Schema(description = "Celular registrado para notificaciones SMS en tiempo real")
+    private String notifyPhone;
+
+    /** Mensaje informativo sobre el estado del seguimiento y canales de notificación. */
+    @Schema(description = "Mensaje informativo de los canales de notificación o requisito de pago")
+    private String trackingInfoMessage;
 }

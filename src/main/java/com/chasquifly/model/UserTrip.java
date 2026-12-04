@@ -48,4 +48,26 @@ public class UserTrip {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    /** Indica si el usuario adquirió el seguimiento personalizado de pago ($5 USD). */
+    @Column(name = "personalized_tracking", nullable = false)
+    @Builder.Default
+    private Boolean personalizedTracking = false;
+
+    /** Estado del seguimiento personalizado: INACTIVE, PENDING_PAYMENT o ACTIVE. */
+    @Column(name = "tracking_status", nullable = false, length = 30)
+    @Builder.Default
+    private String trackingStatus = "INACTIVE";
+
+    /** Fecha y hora en la que se activó el seguimiento personalizado tras confirmar el pago. */
+    @Column(name = "tracking_activated_at")
+    private OffsetDateTime trackingActivatedAt;
+
+    /** Correo registrado al que se envían las notificaciones en tiempo real. */
+    @Column(name = "notify_email", length = 150)
+    private String notifyEmail;
+
+    /** Número de celular registrado al que se envían las notificaciones SMS en tiempo real. */
+    @Column(name = "notify_phone", length = 20)
+    private String notifyPhone;
 }

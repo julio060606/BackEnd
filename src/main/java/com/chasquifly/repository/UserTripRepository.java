@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -28,4 +29,23 @@ public interface UserTripRepository extends JpaRepository<UserTrip, UUID> {
      * @return Lista de registros vinculados al vuelo.
      */
     List<UserTrip> findByFlightId(UUID flightId);
+
+    /**
+     * Busca el viaje más reciente de un usuario para un vuelo específico.
+     */
+    Optional<UserTrip> findFirstByUserIdAndFlightIdOrderByCreatedAtDesc(UUID userId, UUID flightId);
+
+    /**
+     * Lista todos los viajes con seguimiento personalizado activo para un vuelo específico.
+     */
+    List<UserTrip> findByFlightIdAndPersonalizedTrackingTrue(UUID flightId);
+
+    /**
+     * Lista todos los viajes con seguimiento personalizado activo para el evaluador periódico.
+     */
+    List<UserTrip> findByPersonalizedTrackingTrue();
+
+    long countByUserId(UUID userId);
+
+    long countByUserIdAndPersonalizedTrackingTrue(UUID userId);
 }

@@ -14,8 +14,10 @@ import com.chasquifly.repository.AirlineRepository;
 import com.chasquifly.repository.AirportRepository;
 import com.chasquifly.repository.FlightRepository;
 import com.chasquifly.service.FlightService;
+import com.chasquifly.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +45,13 @@ public class FlightServiceImpl implements FlightService {
     private final AirportRepository airportRepository;
     private final AirlineRepository airlineRepository;
     private final DuffelService duffelService;
+
+    private NotificationService notificationService;
+
+    @Autowired(required = false)
+    public void setNotificationService(NotificationService notificationService) {
+        this.notificationService = notificationService;
+    }
 
     /** Caché ligera en memoria para resolver detalle y comparación de vuelos en vivo de Duffel. */
     private static final int MAX_LIVE_CACHE_SIZE = 500;
@@ -198,6 +207,10 @@ public class FlightServiceImpl implements FlightService {
         Airport destination = airportRepository.findById(dto.getDestinationAirportId())
                 .orElseThrow(() -> new ResourceNotFoundException("Aeropuerto de destino no encontrado con ID: " + dto.getDestinationAirportId()));
 
+        String previousStatus = flight.getStatus();
+        String previousGate = flight.getGate();
+        String previousTerminal = flight.getTerminal();
+
         flight.setFlightNumber(dto.getFlightNumber());
         flight.setAirline(airline);
         flight.setOriginAirport(origin);
@@ -213,6 +226,9 @@ public class FlightServiceImpl implements FlightService {
         flight.setTerminal(dto.getTerminal());
 
         Flight updatedFlight = flightRepository.save(flight);
+        if (notificationService != null) {
+            notificationService.notifyFlightUpdated(updatedFlight, previousStatus, previousGate, previousTerminal);
+        }
         return mapToFlightDto(updatedFlight);
     }
 
