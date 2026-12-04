@@ -19,6 +19,13 @@ public class DuffelService {
     private final DuffelClient duffelClient;
 
     /**
+     * Indica si la integración en vivo con Duffel está habilitada y cuenta con token válido.
+     */
+    public boolean isLiveEnabled() {
+        return duffelClient.isLiveEnabled();
+    }
+
+    /**
      * Ejecuta la búsqueda de ofertas externas aplicando criterios de ruta, fecha y pasajeros.
      */
     public List<DuffelOfferResponse> searchOffers(DuffelSearchRequest request) {
